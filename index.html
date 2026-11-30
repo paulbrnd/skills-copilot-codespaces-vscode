@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Muscu PPL</title>
+  <meta name="description" content="Carnet de musculation Push / Pull / Legs, hors-ligne, données stockées sur le téléphone.">
+  <meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Muscu">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="view" class="view" aria-live="polite"></main>
+
+  <nav class="tabbar" aria-label="Navigation principale">
+    <a href="#/" data-tab="home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h2v4H3zM19 10h2v4h-2zM6 7h2v10H6zM16 7h2v10h-2zM8 11h8v2H8z"/></svg>
+      <span>Séances</span>
+    </a>
+    <a href="#/bilan" data-tab="bilan">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16v2H4zM5 17l4-6 4 3 5-8 1.7 1-6.2 9.9-4-3L6.7 18z"/></svg>
+      <span>Bilan</span>
+    </a>
+    <a href="#/historique" data-tab="historique">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1-8.5 6h2.2A7 7 0 1 0 12 5V3zm-1 4h2v5.6l3.7 2.2-1 1.7L11 13.7z"/></svg>
+      <span>Historique</span>
+    </a>
+    <a href="#/reglages" data-tab="reglages">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+      <span>Réglages</span>
+    </a>
+  </nav>
+
+  <dialog id="picker" class="sheet">
+    <form method="dialog" class="sheet-inner" id="picker-form">
+      <header class="sheet-head">
+        <h2 id="picker-title">Ajouter un exercice</h2>
+        <button value="cancel" class="icon-btn" aria-label="Fermer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></svg>
+        </button>
+      </header>
+      <label class="field">
+        <span>Nouvel exercice ou recherche</span>
+        <input id="picker-input" type="text" autocomplete="off" placeholder="Ex. Hip thrust" enterkeyhint="done">
+      </label>
+      <label class="check" id="picker-keep-wrap">
+        <input type="checkbox" id="picker-keep">
+        <span id="picker-keep-label">Ajouter aussi à la séance type</span>
+      </label>
+      <button type="button" id="picker-create" class="btn btn-primary btn-block">Créer « … »</button>
+      <p class="muted small" id="picker-list-label">Exercices existants</p>
+      <ul id="picker-list" class="pick-list"></ul>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
