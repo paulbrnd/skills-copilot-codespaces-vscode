@@ -14,6 +14,12 @@ toutes les données restent **sur ton téléphone** (stockage local du navigateu
   - À la fin, un message te signale tes **nouveaux records** 🏆.
 - **Modifier les exercices** d’une séance type (crayon sur l’accueil) : ajouter, retirer, renommer, réordonner.
   Tu peux aussi ajouter un exercice ponctuellement pendant une séance.
+- **Exercices équivalents** : un même poste peut proposer plusieurs exercices interchangeables
+  (ex. développé couché *barre* ou *haltères*, *tractions* ou *tirage vertical*).
+  - Dans l’éditeur de séance type : bouton `+ Équivalent` sous chaque exercice.
+  - Pendant la séance : des boutons sous le nom de l’exercice permettent de choisir celui que tu fais.
+  - La séance suivante propose automatiquement le dernier équivalent utilisé.
+  - Chaque équivalent garde son propre historique, ses records et sa « dernière fois ».
 - **Bilan par exercice** : record, 1RM estimé, nombre de séances, courbe de progression
   (charge max, 1RM estimé ou volume) et **historique complet** série par série.
 - **Historique** de toutes les séances (modifiables : date, séries, suppression).

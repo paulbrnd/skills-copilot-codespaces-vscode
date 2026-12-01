@@ -105,7 +105,7 @@ svg { fill: currentColor; }
 
 /* ---------- Header ---------- */
 .topbar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; min-height: 44px; }
-.topbar h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar h1 { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .topbar .sub { display: block; font-size: 13px; color: var(--ink-2); font-weight: 400; margin-top: 2px; }
 
 /* ---------- Buttons ---------- */
@@ -372,3 +372,33 @@ body.in-workout .toast { bottom: calc(var(--safe-b) + 24px); }
 .tabbar a:focus-visible, .btn:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .chart svg:focus { outline: none; }
 .chart svg:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; border-radius: 4px; }
+
+/* ---------- Exercices équivalents ---------- */
+.variants { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.variants button {
+  min-height: 36px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-2);
+  font-size: 13px; font-weight: 600; color: var(--ink-2);
+}
+.variants button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: transparent; }
+.variants button[disabled] { opacity: .35; }
+
+.or {
+  flex: none; font-size: 12px; font-weight: 600; color: var(--ink-2);
+  text-transform: uppercase; letter-spacing: .04em;
+}
+.slot .edit-row.alt { min-height: 48px; padding-left: 30px; gap: 8px; }
+.slot .edit-row.alt .name { font-weight: 450; }
+.alt-add {
+  display: inline-flex; align-items: center; gap: 4px;
+  margin: 0 0 10px 30px; min-height: 34px; padding: 0 12px;
+  border: 1px dashed var(--axis); border-radius: 999px; background: transparent;
+  font-size: 13px; font-weight: 600; color: var(--ink-2);
+}
+.alt-add svg { width: 16px; height: 16px; }
+
+.list-link.alt { padding-left: 30px; min-height: 52px; }
+.list-link.alt .or { width: 22px; margin-left: -6px; }
+
+.eq-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -6px 0 16px; }
+.eq-links .chip { text-decoration: none; }

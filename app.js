@@ -6,20 +6,34 @@
    ===================================================================== */
 
 const STORE_KEY = 'muscu.data.v1';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
+/* Une séance type est une liste de « postes ». Chaque poste regroupe des
+   exercices équivalents (ex. développé couché barre OU haltères) : pendant la
+   séance on choisit celui qu’on fait. Chaque exercice garde son propre historique. */
 const DEFAULT_SESSIONS = [
-  { id: 'push', name: 'Push', color: 'push', exercises: [
-    'Développé couché', 'Développé incliné haltères', 'Développé militaire',
-    'Élévations latérales', 'Dips', 'Extension triceps poulie',
+  { id: 'push', name: 'Push', color: 'push', slots: [
+    ['Développé couché barre', 'Développé couché haltères'],
+    ['Développé incliné haltères', 'Développé incliné barre'],
+    ['Développé militaire', 'Développé militaire haltères'],
+    ['Élévations latérales'],
+    ['Dips'],
+    ['Extension triceps poulie'],
   ] },
-  { id: 'pull', name: 'Pull', color: 'pull', exercises: [
-    'Tractions', 'Rowing barre', 'Tirage vertical', 'Rowing haltère',
-    'Face pull', 'Curl barre', 'Curl marteau',
+  { id: 'pull', name: 'Pull', color: 'pull', slots: [
+    ['Tractions', 'Tirage vertical'],
+    ['Rowing barre', 'Rowing haltère'],
+    ['Face pull'],
+    ['Curl barre', 'Curl haltères'],
+    ['Curl marteau'],
   ] },
-  { id: 'legs', name: 'Legs', color: 'legs', exercises: [
-    'Squat', 'Soulevé de terre roumain', 'Presse à cuisses',
-    'Leg curl', 'Leg extension', 'Mollets debout',
+  { id: 'legs', name: 'Legs', color: 'legs', slots: [
+    ['Squat', 'Hack squat'],
+    ['Soulevé de terre roumain'],
+    ['Presse à cuisses'],
+    ['Leg curl'],
+    ['Leg extension'],
+    ['Mollets debout', 'Mollets assis'],
   ] },
 ];
 
@@ -31,13 +45,17 @@ function defaultData() {
     id: s.id,
     name: s.name,
     color: s.color,
-    exerciseIds: s.exercises.map(name => {
-      const id = uid();
-      exercises[id] = { id, name };
-      return id;
-    }),
+    slots: s.slots.map(names => ({
+      id: uid(),
+      lastId: null,
+      exerciseIds: names.map(name => {
+        const id = uid();
+        exercises[id] = { id, name };
+        return id;
+      }),
+    })),
   }));
-  return { version: 1, exercises, templates, workouts: [], currentId: null, settings: { theme: 'auto' } };
+  return { version: 2, exercises, templates, workouts: [], currentId: null, settings: { theme: 'auto' } };
 }
 
 function isValidData(d) {
@@ -47,6 +65,21 @@ function isValidData(d) {
 
 function normalize(d) {
   d.settings = d.settings || { theme: 'auto' };
+  // v1 → v2 : la liste simple d’exercices devient une liste de postes
+  for (const t of d.templates) {
+    if (!Array.isArray(t.slots)) {
+      t.slots = (t.exerciseIds || []).map(id => ({ id: uid(), lastId: null, exerciseIds: [id] }));
+      delete t.exerciseIds;
+    }
+  }
+  // Relie les exercices des séances passées à leur poste (pour pouvoir changer d’équivalent)
+  for (const w of d.workouts) {
+    const t = d.templates.find(x => x.id === w.templateId);
+    for (const en of w.entries) {
+      if (!en.slotId && t) en.slotId = t.slots.find(s => s.exerciseIds.includes(en.exerciseId))?.id;
+    }
+  }
+  d.version = 2;
   if (!d.workouts.some(w => w.id === d.currentId)) d.currentId = null;
   return d;
 }
@@ -78,7 +111,19 @@ const getWorkout = id => db.workouts.find(w => w.id === id);
 const currentWorkout = () => (db.currentId ? getWorkout(db.currentId) : null);
 const accentOf = color => (['push', 'pull', 'legs'].includes(color) ? `accent-${color}` : 'accent-other');
 const tplAccent = id => accentOf(getTpl(id)?.color);
-const exAccent = exId => accentOf(db.templates.find(t => t.exerciseIds.includes(exId))?.color);
+const tplExIds = t => t.slots.flatMap(s => s.exerciseIds);
+const inTpl = (t, exId) => t.slots.some(s => s.exerciseIds.includes(exId));
+const getSlot = (tplId, slotId) => getTpl(tplId)?.slots.find(s => s.id === slotId) || null;
+const slotVariants = slot => slot.exerciseIds.filter(getEx);
+const exAccent = exId => accentOf(db.templates.find(t => inTpl(t, exId))?.color);
+/** Équivalents d’un exercice (dans toutes les séances types), sans lui-même. */
+const equivalentsOf = exId => [...new Set(db.templates.flatMap(t => t.slots)
+  .filter(s => s.exerciseIds.includes(exId)).flatMap(slotVariants))].filter(id => id !== exId);
+/** Variante proposée par défaut : la dernière utilisée, sinon la première. */
+function defaultVariant(slot) {
+  const v = slotVariants(slot);
+  return v.includes(slot.lastId) ? slot.lastId : v[0];
+}
 const byDate = (a, b) => new Date(a.date) - new Date(b.date);
 const validSets = en => en.sets.filter(s => s.r > 0);
 const sortedWorkouts = () => [...db.workouts].sort(byDate);
@@ -285,7 +330,7 @@ function renderHome() {
     <p class="section-title">Choisis ta séance</p>
     ${db.templates.map(t => {
       const last = lastOf(t.id);
-      const n = t.exerciseIds.length;
+      const n = t.slots.length;
       return `
       <div class="card session-card ${accentOf(t.color)}">
         <button class="session-main" data-action="start" data-id="${esc(t.id)}">
@@ -317,7 +362,10 @@ function startWorkout(tplId) {
     endedAt: null,
     entries: [],
   };
-  w.entries = t.exerciseIds.filter(getEx).map(exId => ({ exerciseId: exId, sets: initialSets(exId, w) }));
+  w.entries = t.slots.filter(sl => slotVariants(sl).length).map(sl => {
+    const exId = defaultVariant(sl);
+    return { exerciseId: exId, slotId: sl.id, sets: initialSets(exId, w) };
+  });
   db.workouts.push(w);
   db.currentId = w.id;
   save();
@@ -343,6 +391,8 @@ function finishWorkout(w, { quiet = false } = {}) {
   }
   for (const en of w.entries) {
     en.sets = validSets(en).map(s => ({ w: s.w ?? 0, r: s.r, done: true }));
+    const slot = getSlot(w.templateId, en.slotId);
+    if (slot && en.sets.length) slot.lastId = en.exerciseId; // mémorise l’équivalent choisi
   }
   w.entries = w.entries.filter(en => en.sets.length);
   if (db.currentId === w.id) db.currentId = null;
@@ -384,12 +434,32 @@ function setRowHTML(en, j, last) {
     </tr>`;
 }
 
+/** Libellés courts des équivalents : retire les premiers mots communs
+    (« Développé couché barre / haltères » → « Barre » / « Haltères »). */
+function variantLabels(ids) {
+  const words = ids.map(id => exName(id).split(/\s+/));
+  let c = 0;
+  while (words.every(w => w.length > c + 1) && words.every(w => w[c].toLowerCase() === words[0][c].toLowerCase())) c++;
+  return words.map(w => cap(w.slice(c).join(' ')));
+}
+
 function exerciseCardHTML(w, i) {
   const en = w.entries[i];
   const last = lastPerf(en.exerciseId, w);
   const lastTxt = last
     ? `Dernière fois (${dfDay.format(new Date(last.workout.date))}) : ${last.sets.map(fmtSetShort).join(' · ')}`
     : 'Première fois sur cet exercice';
+  // Équivalents du poste : on choisit celui qu’on fait aujourd’hui
+  const slot = getSlot(w.templateId, en.slotId);
+  const variants = slot ? slotVariants(slot) : [];
+  if (variants.length && !variants.includes(en.exerciseId)) variants.unshift(en.exerciseId);
+  const taken = new Set(w.entries.filter(x => x !== en).map(x => x.exerciseId));
+  const labels = variantLabels(variants);
+  const variantsHTML = variants.length > 1 ? `
+      <div class="variants" role="group" aria-label="Exercice équivalent">
+        ${variants.map((id, k) => `<button type="button" data-action="variant" data-id="${id}" aria-label="${esc(exName(id))}"
+          aria-pressed="${id === en.exerciseId}" ${taken.has(id) ? 'disabled' : ''}>${esc(labels[k])}</button>`).join('')}
+      </div>` : '';
   return `
     <section class="card ex-card ${exAccent(en.exerciseId)}" data-ex="${i}">
       <div class="ex-head">
@@ -402,6 +472,7 @@ function exerciseCardHTML(w, i) {
           <button type="button" class="icon-btn" data-action="ex-remove" aria-label="Retirer de la séance">${I.close}</button>
         </div>
       </div>
+      ${variantsHTML}
       ${en.sets.length ? `
       <table class="sets">
         <thead><tr><th>#</th><th>Poids (kg)</th><th>Reps</th><th><span class="sr">Fait</span></th></tr></thead>
@@ -474,22 +545,29 @@ function renderTemplate(id) {
     return;
   }
   view.className = `view ${accentOf(t.color)}`;
-  const ids = t.exerciseIds.filter(getEx);
+  t.slots = t.slots.filter(sl => slotVariants(sl).length);
+  const slots = t.slots;
   view.innerHTML = `
     ${topbar('Modifier la séance', { back: '#/' })}
     <label class="field">
       <span>Nom de la séance</span>
       <input type="text" data-field="tpl-name" value="${esc(t.name)}" maxlength="40" autocomplete="off">
     </label>
-    <p class="section-title">Exercices (${ids.length})</p>
-    ${ids.length ? `<ul class="list">
-      ${ids.map((exId, i) => `
-        <li class="edit-row" data-ex-id="${exId}">
-          <span class="name">${esc(exName(exId))}</span>
-          <button type="button" class="icon-btn" data-action="tpl-up" ${i === 0 ? 'disabled' : ''} aria-label="Monter">${I.up}</button>
-          <button type="button" class="icon-btn" data-action="tpl-down" ${i === ids.length - 1 ? 'disabled' : ''} aria-label="Descendre">${I.down}</button>
-          <button type="button" class="icon-btn" data-action="ex-rename" data-id="${exId}" aria-label="Renommer">${I.edit}</button>
-          <button type="button" class="icon-btn danger" data-action="tpl-remove" aria-label="Retirer de la séance">${I.trash}</button>
+    <p class="section-title">Exercices (${slots.length})</p>
+    ${slots.length ? `<ul class="list">
+      ${slots.map((sl, i) => `
+        <li class="slot" data-slot-id="${sl.id}">
+          ${slotVariants(sl).map((exId, k) => `
+          <div class="edit-row ${k ? 'alt' : ''}" data-ex-id="${exId}">
+            ${k ? '<span class="or">ou</span>' : ''}
+            <span class="name">${esc(exName(exId))}</span>
+            ${k === 0 ? `
+            <button type="button" class="icon-btn" data-action="slot-up" ${i === 0 ? 'disabled' : ''} aria-label="Monter">${I.up}</button>
+            <button type="button" class="icon-btn" data-action="slot-down" ${i === slots.length - 1 ? 'disabled' : ''} aria-label="Descendre">${I.down}</button>` : ''}
+            <button type="button" class="icon-btn" data-action="ex-rename" data-id="${exId}" aria-label="Renommer ${esc(exName(exId))}">${I.edit}</button>
+            <button type="button" class="icon-btn danger" data-action="variant-remove" aria-label="Retirer ${esc(exName(exId))}">${I.trash}</button>
+          </div>`).join('')}
+          <button type="button" class="alt-add" data-action="variant-add">${I.plus} Équivalent</button>
         </li>`).join('')}
     </ul>` : '<div class="card muted">Aucun exercice pour l’instant.</div>'}
     <div class="workout-footer">
@@ -497,7 +575,10 @@ function renderTemplate(id) {
       <button type="button" class="btn btn-primary btn-block" data-action="start" data-id="${esc(t.id)}">${I.play} Démarrer cette séance</button>
       <button type="button" class="btn btn-ghost btn-danger btn-block" data-action="tpl-delete">Supprimer cette séance type</button>
     </div>
-    <p class="muted small" style="margin-top:16px">Retirer un exercice d’une séance ne supprime pas son historique.</p>
+    <p class="muted small" style="margin-top:16px">
+      Un <strong>équivalent</strong> remplace l’exercice au même poste (ex. développé couché barre ou haltères) :
+      pendant la séance, tu choisis celui que tu fais. Chacun garde son propre historique.<br>
+      Retirer un exercice d’une séance ne supprime pas son historique.</p>
   `;
 }
 
@@ -513,23 +594,24 @@ function renderBilan() {
   const nWeek = ws.filter(w => new Date(w.date) >= monday).length;
   const nMonth = ws.filter(w => new Date(w.date) >= monthStart).length;
 
-  const row = exId => {
+  const row = (exId, alt = false) => {
     const h = exerciseHistory(exId);
     const all = h.flatMap(x => x.sets);
     const best = bestSet(all);
     const n = h.length;
     return `
-      <li><a class="list-link ${exAccent(exId)}" href="#/exercice/${exId}">
-        <span class="dot"></span>
+      <li><a class="list-link ${alt ? 'alt' : ''} ${exAccent(exId)}" href="#/exercice/${exId}">
+        ${alt ? '<span class="or">ou</span>' : '<span class="dot"></span>'}
         <span class="grow"><strong>${esc(exName(exId))}</strong>
           <p>${n ? `${n} séance${n > 1 ? 's' : ''} · ${relDay(h.at(-1).workout.date)}` : 'Pas encore de données'}</p></span>
         ${best ? `<span class="list-value">${best.w ? `${fmt(best.w)} kg` : `${best.r} reps`}<small>record</small></span>` : ''}
         ${I.chev}
       </a></li>`;
   };
+  const slotRows = sl => slotVariants(sl).map((exId, k) => row(exId, k > 0)).join('');
 
-  const inTpl = new Set(db.templates.flatMap(t => t.exerciseIds));
-  const others = Object.keys(db.exercises).filter(id => !inTpl.has(id) && exerciseHistory(id).length);
+  const allTplIds = new Set(db.templates.flatMap(tplExIds));
+  const others = Object.keys(db.exercises).filter(id => !allTplIds.has(id) && exerciseHistory(id).length);
 
   view.innerHTML = `
     ${topbar('Bilan', { sub: 'Progression par exercice' })}
@@ -538,10 +620,10 @@ function renderBilan() {
       <div class="tile"><div class="label">Ce mois-ci</div><div class="value">${nMonth} <small>séance${nMonth > 1 ? 's' : ''}</small></div></div>
     </div>
     ${db.templates.map(t => {
-      const ids = t.exerciseIds.filter(getEx);
-      return ids.length ? `<p class="section-title">${esc(t.name)}</p><ul class="list">${ids.map(row).join('')}</ul>` : '';
+      const html = t.slots.map(slotRows).join('');
+      return html ? `<p class="section-title">${esc(t.name)}</p><ul class="list">${html}</ul>` : '';
     }).join('')}
-    ${others.length ? `<p class="section-title">Autres exercices</p><ul class="list">${others.map(row).join('')}</ul>` : ''}
+    ${others.length ? `<p class="section-title">Autres exercices</p><ul class="list">${others.map(id => row(id)).join('')}</ul>` : ''}
   `;
 }
 
@@ -570,13 +652,17 @@ function renderExercise(id) {
     return;
   }
   view.className = `view ${exAccent(id)}`;
-  const tplNames = db.templates.filter(t => t.exerciseIds.includes(id)).map(t => t.name).join(', ');
+  const tplNames = db.templates.filter(t => inTpl(t, id)).map(t => t.name).join(', ');
   const h = exerciseHistory(id);
+  const eq = equivalentsOf(id);
   const head = topbar(esc(ex.name), {
     back: '#/bilan',
     sub: tplNames ? esc(tplNames) : 'Hors séance type',
     actions: `<button class="icon-btn" data-action="ex-rename" data-id="${id}" aria-label="Renommer">${I.edit}</button>`,
-  });
+  }) + (eq.length ? `
+    <div class="eq-links"><span class="muted small">Équivalents :</span>
+      ${eq.map(x => `<a class="chip" href="#/exercice/${x}">${esc(exName(x))}</a>`).join('')}
+    </div>` : '');
 
   if (!h.length) {
     view.innerHTML = head + emptyState('Pas encore de données', 'Fais une séance avec cet exercice pour voir ta progression ici.') +
@@ -899,7 +985,7 @@ function renderPickerList() {
   document.getElementById('picker-list-label').hidden = !items.length && !!q;
   pickerList.innerHTML = items.length
     ? items.map(e => {
-      const tn = db.templates.filter(t => t.exerciseIds.includes(e.id)).map(t => t.name).join(', ');
+      const tn = db.templates.filter(t => inTpl(t, e.id)).map(t => t.name).join(', ');
       return `<li><button type="button" data-pick="${e.id}"><span class="dot ${exAccent(e.id)}"></span>${esc(e.name)}${tn ? `<small>${esc(tn)}</small>` : ''}</button></li>`;
     }).join('')
     : `<li class="none">${q ? 'Aucun exercice existant ne correspond.' : 'Tous les exercices sont déjà dans la séance.'}</li>`;
@@ -958,27 +1044,46 @@ const actions = {
   start: el => startWorkout(el.dataset.id),
   'edit-tpl': el => go(`#/modele/${el.dataset.id}`),
   'tpl-new': () => {
-    const t = { id: uid(), name: 'Nouvelle séance', color: 'other', exerciseIds: [] };
+    const t = { id: uid(), name: 'Nouvelle séance', color: 'other', slots: [] };
     db.templates.push(t);
     save();
     go(`#/modele/${t.id}`);
     requestAnimationFrame(() => { const i = view.querySelector('[data-field="tpl-name"]'); i?.focus(); i?.select(); });
   },
-  'tpl-up': el => moveInTpl(el, -1),
-  'tpl-down': el => moveInTpl(el, 1),
-  'tpl-remove': el => {
+  'slot-up': el => moveSlot(el, -1),
+  'slot-down': el => moveSlot(el, 1),
+  'variant-remove': el => {
     const t = getTpl(route.id);
+    const slot = t.slots.find(sl => sl.id === el.closest('[data-slot-id]').dataset.slotId);
     const exId = el.closest('[data-ex-id]').dataset.exId;
-    if (!confirm(`Retirer « ${exName(exId)} » de ${t.name} ?\nSon historique est conservé.`)) return;
-    t.exerciseIds = t.exerciseIds.filter(x => x !== exId);
+    const others = slotVariants(slot).filter(x => x !== exId);
+    const msg = others.length
+      ? `Retirer l’équivalent « ${exName(exId)} » ?\nSon historique est conservé.`
+      : `Retirer « ${exName(exId)} » de ${t.name} ?\nSon historique est conservé.`;
+    if (!confirm(msg)) return;
+    slot.exerciseIds = slot.exerciseIds.filter(x => x !== exId);
+    if (slot.lastId === exId) slot.lastId = null;
+    t.slots = t.slots.filter(sl => slotVariants(sl).length);
     save(); render();
+  },
+  'variant-add': el => {
+    const t = getTpl(route.id);
+    const slot = t.slots.find(sl => sl.id === el.closest('[data-slot-id]').dataset.slotId);
+    openPicker({
+      title: `Équivalent de ${exName(slotVariants(slot)[0])}`,
+      exclude: tplExIds(t),
+      onPick: exId => { slot.exerciseIds.push(exId); save(); render(); toast(`${exName(exId)} ajouté comme équivalent`); },
+    });
   },
   'tpl-add': () => {
     const t = getTpl(route.id);
     openPicker({
       title: `Ajouter à ${t.name}`,
-      exclude: t.exerciseIds,
-      onPick: exId => { t.exerciseIds.push(exId); save(); render(); toast(`${exName(exId)} ajouté`); },
+      exclude: tplExIds(t),
+      onPick: exId => {
+        t.slots.push({ id: uid(), lastId: null, exerciseIds: [exId] });
+        save(); render(); toast(`${exName(exId)} ajouté`);
+      },
     });
   },
   'tpl-delete': () => {
@@ -993,7 +1098,10 @@ const actions = {
     const id = el.dataset.id;
     if (!confirm(`Supprimer définitivement « ${exName(id)} » ?`)) return;
     delete db.exercises[id];
-    db.templates.forEach(t => { t.exerciseIds = t.exerciseIds.filter(x => x !== id); });
+    db.templates.forEach(t => {
+      t.slots.forEach(sl => { sl.exerciseIds = sl.exerciseIds.filter(x => x !== id); });
+      t.slots = t.slots.filter(sl => sl.exerciseIds.length);
+    });
     db.workouts.forEach(w => { w.entries = w.entries.filter(en => en.exerciseId !== id); });
     save();
     goBack('#/bilan');
@@ -1020,6 +1128,18 @@ const actions = {
     save();
     rerenderCard(w, i);
   },
+  variant: el => {
+    const { w, en, i } = setCtx(el);
+    const exId = el.dataset.id;
+    if (en.exerciseId === exId) return;
+    if (w.entries.some(x => x !== en && x.exerciseId === exId)) { toast('Déjà dans la séance'); return; }
+    en.exerciseId = exId;
+    // Rien de saisi : on repart du nombre de séries de la dernière fois sur cet équivalent
+    if (!en.sets.some(s => s.w != null || s.r != null)) en.sets = initialSets(exId, w);
+    const slot = getSlot(w.templateId, en.slotId);
+    if (slot) slot.lastId = exId;
+    save(); rerenderCard(w, i);
+  },
   'set-add': el => {
     const { w, en, i } = setCtx(el);
     en.sets.push({ w: null, r: null, done: false });
@@ -1045,8 +1165,13 @@ const actions = {
       keepLabel: t ? `L’ajouter aussi à la séance type ${t.name}` : '',
       keepDefault: false,
       onPick: (exId, keep) => {
-        w.entries.push({ exerciseId: exId, sets: initialSets(exId, w) });
-        if (keep && t && !t.exerciseIds.includes(exId)) t.exerciseIds.push(exId);
+        const entry = { exerciseId: exId, sets: initialSets(exId, w) };
+        if (keep && t && !inTpl(t, exId)) {
+          const slot = { id: uid(), lastId: exId, exerciseIds: [exId] };
+          t.slots.push(slot);
+          entry.slotId = slot.id;
+        }
+        w.entries.push(entry);
         save(); render();
         view.querySelector(`[data-ex="${w.entries.length - 1}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       },
@@ -1099,13 +1224,12 @@ function setCtx(el) {
   return { w, en: w.entries[i], i, j: tr ? +tr.dataset.set : -1, card };
 }
 
-function moveInTpl(el, dir) {
+function moveSlot(el, dir) {
   const t = getTpl(route.id);
-  const exId = el.closest('[data-ex-id]').dataset.exId;
-  const ids = t.exerciseIds;
-  const i = ids.indexOf(exId), k = i + dir;
-  if (i < 0 || k < 0 || k >= ids.length) return;
-  [ids[i], ids[k]] = [ids[k], ids[i]];
+  const slots = t.slots;
+  const i = slots.findIndex(sl => sl.id === el.closest('[data-slot-id]').dataset.slotId), k = i + dir;
+  if (i < 0 || k < 0 || k >= slots.length) return;
+  [slots[i], slots[k]] = [slots[k], slots[i]];
   save(); render();
 }
 
