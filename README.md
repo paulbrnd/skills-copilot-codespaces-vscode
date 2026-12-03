@@ -26,9 +26,19 @@ toutes les données restent **sur ton téléphone** (stockage local du navigateu
     (ou quand tu touches le chrono lui-même).
   - `Exo terminé` en bas d’un exercice le marque comme fait et fait défiler jusqu’au suivant.
   - Les chronos continuent même si tu fermes l’appli ou verrouilles le téléphone.
-- **Musique (YouTube Music)** : enregistre tes playlists dans *Réglages* ; le bouton 🎵 de la
-  séance les ouvre directement dans l’appli YouTube Music. YouTube Music n’offre pas d’API publique :
-  l’appli ne peut donc ni se connecter à ton compte ni piloter la lecture, seulement ouvrir tes playlists.
+- **Anglais** (bouton *Anglais* dans la barre des chronos, ou Bilan → Anglais) :
+  entraînement à la traduction pendant les temps de repos, chronos toujours visibles en haut.
+  - Sens **FR → EN** ou **EN → FR**, mode **choix multiple** ou **écrire la traduction**.
+  - En cas d’erreur, la bonne traduction s’affiche. En mode écrit, les articles (« la », « to »…),
+    les accents et une petite faute de frappe sont tolérés.
+  - **30 niveaux** d’une cinquantaine de mots (1 515 au total, de « Les bases » à « Faux amis & pièges »).
+    Un mot est *maîtrisé* après 2 bonnes réponses d’affilée ; le niveau suivant se débloque à 80 %
+    de mots maîtrisés, et les mots des niveaux précédents continuent de revenir.
+  - **Répétition intelligente** : un mot raté récemment revient très souvent ; un mot réussi revient
+    de moins en moins à chaque bonne réponse d’affilée.
+  - **Statistiques** par séance (mots traduits, % de réussite) visibles dans la séance, l’historique
+    et la page Anglais, avec la liste des mots à revoir.
+  - La liste des mots est dans `words.js` (une ligne `anglais|français` par mot, facile à compléter).
 - **Poids de corps** (Bilan → Poids de corps) : une pesée par jour, courbe d’évolution,
   variation sur 30 jours et historique.
 - **Bilan par exercice** : record, 1RM estimé, nombre de séances, courbe de progression
@@ -67,6 +77,8 @@ python3 -m http.server 8000
 | `index.html` | Structure de la page |
 | `styles.css` | Apparence (thème clair / sombre) |
 | `app.js` | Toute la logique (séances, saisie, bilan, sauvegarde) |
+| `vocab.js` | Entraînement d’anglais (tirage, niveaux, statistiques) |
+| `words.js` | Les 30 niveaux de vocabulaire |
 | `sw.js` | Service worker : cache pour le mode hors-ligne |
 | `manifest.webmanifest`, `icons/` | Installation sur l’écran d’accueil |
 

@@ -6,7 +6,7 @@
    ===================================================================== */
 
 const STORE_KEY = 'muscu.data.v1';
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.3.0';
 
 /* Une séance type est une liste de « postes ». Chaque poste regroupe des
    exercices équivalents (ex. développé couché barre OU haltères) : pendant la
@@ -55,7 +55,7 @@ function defaultData() {
       }),
     })),
   }));
-  return { version: 2, exercises, templates, workouts: [], bodyweight: [], currentId: null, settings: { theme: 'auto', playlists: [] } };
+  return { version: 2, exercises, templates, workouts: [], bodyweight: [], currentId: null, settings: { theme: 'auto' } };
 }
 
 function isValidData(d) {
@@ -65,7 +65,6 @@ function isValidData(d) {
 
 function normalize(d) {
   d.settings = d.settings || { theme: 'auto' };
-  if (!Array.isArray(d.settings.playlists)) d.settings.playlists = [];
   if (!Array.isArray(d.bodyweight)) d.bodyweight = [];
   // v1 → v2 : la liste simple d’exercices devient une liste de postes
   for (const t of d.templates) {
@@ -221,7 +220,7 @@ const I = {
   plus: svg('M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z'),
   play: svg('M8 5v14l11-7z'),
   dumbbell: svg('M3 10h2v4H3zM19 10h2v4h-2zM6 7h2v10H6zM16 7h2v10h-2zM8 11h8v2H8z'),
-  music: svg('M12 3v10.6A4 4 0 1 0 14 17V7h4V3z'),
+  translate: svg('M12.9 15.1l-2.5-2.5c1.7-1.9 3-4.2 3.7-6.6H17V4h-7V2H8v2H1v2h11.2c-.7 1.9-1.7 3.7-3.2 5.4-.9-1-1.7-2.2-2.3-3.4h-2c.7 1.6 1.7 3.2 3 4.6l-5.1 5L4 19l5-5 3.1 3.1.8-2zM18.5 10h-2L12 22h2l1.1-3h4.8l1.1 3h2l-4.5-12zm-2.6 7 1.6-4.3 1.6 4.3h-3.2z'),
   timer: svg('M9 1h6v2H9zm10 6.4 1.4-1.4-1.4-1.4-1.5 1.5A9 9 0 1 0 21 13a9 9 0 0 0-2-5.6zM12 20a7 7 0 1 1 0-14 7 7 0 0 1 0 14zm-1-11h2v5h-2z'),
   scale: svg('M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v14h14V5zm7 2a5 5 0 0 1 4.6 3h-2.3a3 3 0 0 0-1.3-.9V11h-2V9.1a3 3 0 0 0-1.3.9H7.4A5 5 0 0 1 12 7z'),
 };
@@ -292,6 +291,7 @@ function goBack(fallback = '#/') {
 
 const ROUTES = {
   poids: renderBodyweight,
+  anglais: renderVocab,
   '': renderHome,
   seance: renderWorkout,
   modele: renderTemplate,
@@ -300,13 +300,13 @@ const ROUTES = {
   historique: renderHistory,
   reglages: renderSettings,
 };
-const TAB_OF = { '': 'home', seance: 'home', modele: 'home', bilan: 'bilan', exercice: 'bilan', poids: 'bilan', historique: 'historique', reglages: 'reglages' };
+const TAB_OF = { '': 'home', seance: 'home', modele: 'home', bilan: 'bilan', exercice: 'bilan', poids: 'bilan', anglais: 'bilan', historique: 'historique', reglages: 'reglages' };
 
 function render() {
   route = parseHash();
   const fn = ROUTES[route.name] || renderHome;
   view.className = 'view';
-  document.body.classList.toggle('in-workout', route.name === 'seance');
+  document.body.classList.toggle('in-workout', route.name === 'seance' || (route.name === 'anglais' && !!route.id));
   const tab = TAB_OF[route.name] || 'home';
   document.querySelectorAll('.tabbar a').forEach(a => {
     if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page');
@@ -512,21 +512,18 @@ function renderWorkout(id) {
       back: '#/',
       sub: `<input type="date" class="date-input" data-field="wdate" value="${toDateInput(w.date)}" aria-label="Date de la séance"> · ${sub}`,
     })}
-    ${inProgress ? `
-    <div class="timerbar" id="timerbar">
-      <div class="timer">
-        <span class="t-label">Séance</span>
-        <span class="t-val num" id="t-session">–</span>
-      </div>
-      <button type="button" class="timer rest" data-action="rest-reset" aria-label="Relancer le chrono depuis la dernière série">
-        <span class="t-label">Depuis la dernière série</span>
-        <span class="t-val num" id="t-rest">–</span>
-      </button>
-      ${musicButtonHTML()}
-    </div>` : ''}
+    ${inProgress ? timerBarHTML(w, 'seance') : ''}
     <div id="ex-list">
       ${w.entries.map((_, i) => exerciseCardHTML(w, i)).join('') || '<div class="card muted">Aucun exercice dans cette séance.</div>'}
     </div>
+    ${w.quiz?.n || inProgress ? `
+    <a class="card quiz-summary" href="#/anglais/${w.id}" ${inProgress ? `data-action="swap" data-href="#/anglais/${w.id}"` : ''}>
+      <span class="list-icon">${I.translate}</span>
+      <span class="grow"><strong>Anglais</strong>
+        <p>${w.quiz?.n ? `${w.quiz.n} mot${w.quiz.n > 1 ? 's' : ''} traduit${w.quiz.n > 1 ? 's' : ''} · ${w.quiz.ok} juste${w.quiz.ok > 1 ? 's' : ''}` : 'Entraîne-toi pendant tes temps de repos'}</p></span>
+      ${w.quiz?.n ? `<span class="list-value">${Math.round((w.quiz.ok / w.quiz.n) * 100)} %<small>réussite</small></span>` : ''}
+      ${I.chev}
+    </a>` : ''}
     <div class="workout-footer">
       <button type="button" class="btn btn-block" data-action="add-ex">${I.plus} Ajouter un exercice</button>
       ${inProgress
@@ -551,7 +548,7 @@ function fmtClock(ms) {
   return `${Math.floor(sec / 60)}:${pad2(sec % 60)}`;
 }
 function updateTimers() {
-  if (route.name !== 'seance') return;
+  if (route.name !== 'seance' && route.name !== 'anglais') return;
   const w = getWorkout(route.id);
   const elS = document.getElementById('t-session');
   const elR = document.getElementById('t-rest');
@@ -576,23 +573,23 @@ function restartRest(w) {
 setInterval(updateTimers, 1000);
 document.addEventListener('visibilitychange', updateTimers);
 
-/* ---------------- Musique (YouTube Music) ---------------- */
-const YTM_HOME = 'https://music.youtube.com/';
-function musicButtonHTML() {
-  const pls = db.settings.playlists;
-  if (pls.length > 1) {
-    return `<button type="button" class="music-btn" data-action="music" aria-label="Choisir une playlist">${I.music}</button>`;
-  }
-  const p = pls[0];
-  return `<a class="music-btn" href="${esc(p ? p.url : YTM_HOME)}" target="_blank" rel="noopener"
-    aria-label="Ouvrir ${esc(p ? p.name : 'YouTube Music')}">${I.music}</a>`;
-}
-function openMusicSheet() {
-  const dlg = document.getElementById('music');
-  document.getElementById('music-list').innerHTML = db.settings.playlists.map(p => `
-    <li><a href="${esc(p.url)}" target="_blank" rel="noopener">${I.music}<span>${esc(p.name)}</span></a></li>`).join('') +
-    `<li><a href="${YTM_HOME}" target="_blank" rel="noopener">${I.play}<span>Ouvrir YouTube Music</span></a></li>`;
-  dlg.showModal();
+/** Barre fixe en haut : chronos + bascule séance ⇄ anglais. */
+function timerBarHTML(w, where) {
+  const side = where === 'anglais'
+    ? `<a class="side-btn" href="#/seance/${w.id}" data-action="swap" data-href="#/seance/${w.id}" aria-label="Retour à la séance">${I.dumbbell}<span>Séance</span></a>`
+    : `<a class="side-btn" href="#/anglais/${w.id}" data-action="swap" data-href="#/anglais/${w.id}" aria-label="Entraînement d’anglais">${I.translate}<span>Anglais</span></a>`;
+  return `
+    <div class="timerbar" id="timerbar">
+      <div class="timer">
+        <span class="t-label">Séance</span>
+        <span class="t-val num" id="t-session">–</span>
+      </div>
+      <button type="button" class="timer rest" data-action="rest-reset" aria-label="Relancer le chrono depuis la dernière série">
+        <span class="t-label">Depuis la dernière série</span>
+        <span class="t-val num" id="t-rest">–</span>
+      </button>
+      ${side}
+    </div>`;
 }
 
 function rerenderCard(w, i, focusSel) {
@@ -699,6 +696,16 @@ function renderBilan() {
       <div class="tile"><div class="label">Cette semaine</div><div class="value">${nWeek} <small>séance${nWeek > 1 ? 's' : ''}</small></div></div>
       <div class="tile"><div class="label">Ce mois-ci</div><div class="value">${nMonth} <small>séance${nMonth > 1 ? 's' : ''}</small></div></div>
     </div>
+    <p class="section-title">Anglais</p>
+    <ul class="list">
+      <li><a class="list-link" href="#/anglais">
+        <span class="list-icon">${I.translate}</span>
+        <span class="grow"><strong>Traduction</strong>
+          <p>Niveau ${vState().level} · ${vUnlocked().filter(x => vIsMastered(x.id)).length} mots maîtrisés</p></span>
+        ${vState().n ? `<span class="list-value">${pct(vState().ok, vState().n)} %<small>réussite</small></span>` : ''}
+        ${I.chev}
+      </a></li>
+    </ul>
     <p class="section-title">Corps</p>
     <ul class="list">
       <li><a class="list-link" href="#/poids">
@@ -1025,7 +1032,7 @@ function renderHistory() {
         <li><a class="list-link ${tplAccent(w.templateId)}" href="#/seance/${w.id}">
           <span class="dot"></span>
           <span class="grow"><strong>${esc(w.name)}</strong> <span class="muted">· ${cap(fmtDate(w.date))}</span>
-            <p class="num">${nEx} exercice${nEx > 1 ? 's' : ''} · ${sets.length} série${sets.length > 1 ? 's' : ''}${vol ? ` · ${fmt(vol)} kg` : ''}</p></span>
+            <p class="num">${nEx} exercice${nEx > 1 ? 's' : ''} · ${sets.length} série${sets.length > 1 ? 's' : ''}${vol ? ` · ${fmt(vol)} kg` : ''}${w.quiz?.n ? ` · anglais ${Math.round((w.quiz.ok / w.quiz.n) * 100)} % (${w.quiz.n} mots)` : ''}</p></span>
           <span class="list-value">${w.endedAt ? fmtDuration(new Date(w.endedAt) - new Date(w.date)) : 'en cours'}</span>
           ${I.chev}
         </a></li>`;
@@ -1041,31 +1048,12 @@ function renderSettings() {
   const t = db.settings.theme || 'auto';
   const nW = db.workouts.length;
   const nEx = Object.keys(db.exercises).length;
-  const pls = db.settings.playlists;
   view.innerHTML = `
     ${topbar('Réglages')}
     <p class="section-title">Apparence</p>
     <div class="segmented" role="group" aria-label="Thème">
       ${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, l]) =>
         `<button type="button" data-action="theme" data-key="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}
-    </div>
-
-    <p class="section-title">Musique · YouTube Music</p>
-    <div class="card stack">
-      <p class="small muted">Enregistre tes playlists : le bouton ${'<span class="inline-icon">' + I.music + '</span>'} en haut de la séance
-        les ouvre directement dans l’appli YouTube Music.</p>
-      ${pls.length ? `<ul class="list">${pls.map(p => `
-        <li class="edit-row">
-          <span class="name">${esc(p.name)}</span>
-          <a class="icon-btn" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="Ouvrir ${esc(p.name)}">${I.play}</a>
-          <button type="button" class="icon-btn danger" data-action="playlist-remove" data-id="${p.id}" aria-label="Supprimer ${esc(p.name)}">${I.trash}</button>
-        </li>`).join('')}</ul>` : ''}
-      <label class="field"><span>Nom de la playlist</span>
-        <input type="text" id="pl-name" maxlength="40" autocomplete="off" placeholder="Ex. Muscu énergie"></label>
-      <label class="field"><span>Lien de la playlist</span>
-        <input type="url" id="pl-url" inputmode="url" autocomplete="off" placeholder="https://music.youtube.com/playlist?list=…" data-enter="playlist-add"></label>
-      <button type="button" class="btn btn-block" data-action="playlist-add">${I.plus} Ajouter la playlist</button>
-      <p class="small muted">Pour copier le lien : dans YouTube Music, ouvre la playlist → <strong>Partager</strong> → <strong>Copier le lien</strong>.</p>
     </div>
 
     <p class="section-title">Sauvegarde</p>
@@ -1195,10 +1183,6 @@ pickerList.addEventListener('click', e => {
   if (b) pick(b.dataset.pick);
 });
 picker.addEventListener('click', e => { if (e.target === picker) picker.close(); });
-const musicDlg = document.getElementById('music');
-musicDlg.addEventListener('click', e => {
-  if (e.target === musicDlg || e.target.closest('a')) musicDlg.close();
-});
 
 /* =====================================================================
    Actions (délégation d’événements)
@@ -1330,7 +1314,8 @@ const actions = {
     restartRest(w);
     save();
   },
-  music: () => openMusicSheet(),
+  // Bascule séance ⇄ anglais sans empiler l’historique (le bouton Retour ramène à l’accueil)
+  swap: el => { replacing = true; location.replace(el.dataset.href); },
   'set-add': el => {
     const { w, en, i } = setCtx(el);
     en.sets.push({ w: null, r: null, done: false });
@@ -1413,26 +1398,6 @@ const actions = {
     save(); render();
   },
 
-  /* Musique */
-  'playlist-add': () => {
-    const nameEl = view.querySelector('#pl-name'), urlEl = view.querySelector('#pl-url');
-    let url;
-    try {
-      url = new URL(urlEl.value.trim());
-      if (!/^https?:$/.test(url.protocol)) throw new Error('protocole');
-    } catch (e) { toast('Colle le lien de la playlist (https://…)'); urlEl.focus(); return; }
-    const pls = db.settings.playlists;
-    pls.push({ id: uid(), name: nameEl.value.trim() || `Playlist ${pls.length + 1}`, url: url.href });
-    save(); render();
-    toast('Playlist ajoutée 🎵');
-  },
-  'playlist-remove': el => {
-    const p = db.settings.playlists.find(x => x.id === el.dataset.id);
-    if (!p || !confirm(`Supprimer la playlist « ${p.name} » ?`)) return;
-    db.settings.playlists = db.settings.playlists.filter(x => x !== p);
-    save(); render();
-  },
-
   /* Réglages */
   theme: el => { db.settings.theme = el.dataset.key; save(); applyTheme(); render(); },
   export: () => exportData(),
@@ -1446,6 +1411,8 @@ const actions = {
     go('#/');
   },
 };
+
+Object.assign(actions, vocabActions);
 
 function setCtx(el) {
   const w = getWorkout(route.id);
