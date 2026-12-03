@@ -455,3 +455,8 @@ body.in-workout .toast { bottom: calc(var(--safe-b) + 24px); }
 .edit-row .list-value { margin-right: 2px; }
 .field { min-width: 0; }
 .field input, .field select { width: 100%; min-width: 0; }
+
+/* Le chrono de repos « flashe » quand il repart de 0 */
+@keyframes rest-pulse { from { background: var(--done-bg); border-color: var(--good); } to { background: var(--surface); border-color: var(--border); } }
+.timer.pulse { animation: rest-pulse .9s ease-out; }
+@media (prefers-reduced-motion: reduce) { .timer.pulse { animation: none; } }

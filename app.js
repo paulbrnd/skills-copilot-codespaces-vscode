@@ -6,7 +6,7 @@
    ===================================================================== */
 
 const STORE_KEY = 'muscu.data.v1';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 
 /* Une séance type est une liste de « postes ». Chaque poste regroupe des
    exercices équivalents (ex. développé couché barre OU haltères) : pendant la
@@ -490,7 +490,7 @@ function exerciseCardHTML(w, i) {
       </div>
       ${w.endedAt ? '' : en.doneAt
         ? `<button type="button" class="btn btn-block ex-done is-done" data-action="ex-done">${I.check} Terminé à ${dfTime.format(new Date(en.doneAt))} · annuler</button>`
-        : `<button type="button" class="btn btn-block ex-done" data-action="ex-done">${I.timer} Exo terminé · relancer le chrono</button>`}
+        : `<button type="button" class="btn btn-block ex-done" data-action="ex-done">Exo terminé · passer au suivant</button>`}
     </section>`;
 }
 
@@ -518,8 +518,8 @@ function renderWorkout(id) {
         <span class="t-label">Séance</span>
         <span class="t-val num" id="t-session">–</span>
       </div>
-      <button type="button" class="timer rest" data-action="rest-reset" aria-label="Relancer le chrono depuis le dernier exo">
-        <span class="t-label">Depuis le dernier exo</span>
+      <button type="button" class="timer rest" data-action="rest-reset" aria-label="Relancer le chrono depuis la dernière série">
+        <span class="t-label">Depuis la dernière série</span>
         <span class="t-val num" id="t-rest">–</span>
       </button>
       ${musicButtonHTML()}
@@ -564,6 +564,14 @@ function updateTimers() {
     elR.textContent = w.restStart ? fmtClock(now - new Date(w.restStart).getTime()) : '–';
     elR.parentElement.classList.toggle('idle', !w.restStart);
   }
+}
+/** Relance le chrono « depuis la dernière série » (validation d’une série ou appui sur le chrono). */
+function restartRest(w) {
+  w.restStart = new Date().toISOString();
+  buzz();
+  updateTimers();
+  const box = document.getElementById('t-rest')?.parentElement;
+  if (box) { box.classList.remove('pulse'); void box.offsetWidth; box.classList.add('pulse'); }
 }
 setInterval(updateTimers, 1000);
 document.addEventListener('visibilitychange', updateTimers);
@@ -1291,7 +1299,7 @@ const actions = {
         return;
       }
       s.done = true;
-      buzz();
+      restartRest(w); // fin de série → le chrono de repos repart de 0
     }
     save();
     rerenderCard(w, i);
@@ -1311,21 +1319,16 @@ const actions = {
   'ex-done': el => {
     const { w, en, i } = setCtx(el);
     if (en.doneAt) { en.doneAt = null; save(); rerenderCard(w, i); return; }
-    const now = new Date().toISOString();
-    en.doneAt = now;
-    w.restStart = now; // relance le chrono « depuis le dernier exo »
+    en.doneAt = new Date().toISOString();
     save(); buzz();
     rerenderCard(w, i);
-    updateTimers();
-    toast('Chrono relancé ⏱');
     const next = w.entries.findIndex((x, k) => k > i && !x.doneAt);
     if (next >= 0) view.querySelector(`[data-ex="${next}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   },
   'rest-reset': () => {
     const w = getWorkout(route.id);
-    w.restStart = new Date().toISOString();
-    save(); buzz(); updateTimers();
-    toast('Chrono relancé ⏱');
+    restartRest(w);
+    save();
   },
   music: () => openMusicSheet(),
   'set-add': el => {

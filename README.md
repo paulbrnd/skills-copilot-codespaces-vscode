@@ -22,8 +22,9 @@ toutes les données restent **sur ton téléphone** (stockage local du navigateu
   - Chaque équivalent garde son propre historique, ses records et sa « dernière fois ».
 - **Chronos de séance** (barre en haut de la séance en cours) :
   - **Séance** : minutes écoulées depuis le début.
-  - **Depuis le dernier exo** : temps écoulé depuis la fin du dernier exercice. Appuie sur
-    `Exo terminé` en bas de chaque exercice pour relancer le chrono (ou touche le chrono lui-même).
+  - **Depuis la dernière série** : temps de repos. Il repart de 0 à chaque série validée avec ✓
+    (ou quand tu touches le chrono lui-même).
+  - `Exo terminé` en bas d’un exercice le marque comme fait et fait défiler jusqu’au suivant.
   - Les chronos continuent même si tu fermes l’appli ou verrouilles le téléphone.
 - **Musique (YouTube Music)** : enregistre tes playlists dans *Réglages* ; le bouton 🎵 de la
   séance les ouvre directement dans l’appli YouTube Music. YouTube Music n’offre pas d’API publique :
