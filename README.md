@@ -31,9 +31,14 @@ toutes les données restent **sur ton téléphone** (stockage local du navigateu
   - Sens **FR → EN** ou **EN → FR**, mode **choix multiple** ou **écrire la traduction**.
   - En cas d’erreur, la bonne traduction s’affiche. En mode écrit, les articles (« la », « to »…),
     les accents et une petite faute de frappe sont tolérés.
+  - **4 parcours indépendants**, chacun avec ses propres niveaux : FR → EN et EN → FR,
+    en choix multiple et en écrit.
   - **30 niveaux** d’une cinquantaine de mots (1 515 au total, de « Les bases » à « Faux amis & pièges »).
-    Un mot est *maîtrisé* après 2 bonnes réponses d’affilée ; le niveau suivant se débloque à 80 %
-    de mots maîtrisés, et les mots des niveaux précédents continuent de revenir.
+    Un mot est **validé** s’il est trouvé du premier coup ; sinon il faut **3 bonnes réponses d’affilée**
+    (une erreur fait perdre la validation). Le niveau suivant se débloque à 80 % de mots validés,
+    et les mots des niveaux précédents continuent de revenir.
+  - **Ne plus revoir ce mot** : écarte le mot du parcours en cours (il compte comme validé) ;
+    on peut le remettre depuis « Mots écartés ».
   - **Répétition intelligente** : un mot raté récemment revient très souvent ; un mot réussi revient
     de moins en moins à chaque bonne réponse d’affilée.
   - **Statistiques** par séance (mots traduits, % de réussite) visibles dans la séance, l’historique

@@ -6,7 +6,7 @@
    ===================================================================== */
 
 const STORE_KEY = 'muscu.data.v1';
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 
 /* Une séance type est une liste de « postes ». Chaque poste regroupe des
    exercices équivalents (ex. développé couché barre OU haltères) : pendant la
@@ -701,8 +701,8 @@ function renderBilan() {
       <li><a class="list-link" href="#/anglais">
         <span class="list-icon">${I.translate}</span>
         <span class="grow"><strong>Traduction</strong>
-          <p>Niveau ${vState().level} · ${vUnlocked().filter(x => vIsMastered(x.id)).length} mots maîtrisés</p></span>
-        ${vState().n ? `<span class="list-value">${pct(vState().ok, vState().n)} %<small>réussite</small></span>` : ''}
+          <p>Niveaux : ${V_TRACKS.map(tr => `${vTrackShort(tr.key)} ${vTrack(tr.key).level}`).join(' · ')}</p></span>
+        ${vRoot().n ? `<span class="list-value">${pct(vRoot().ok, vRoot().n)} %<small>réussite</small></span>` : ''}
         ${I.chev}
       </a></li>
     </ul>
