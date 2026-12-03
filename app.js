@@ -6,7 +6,7 @@
    ===================================================================== */
 
 const STORE_KEY = 'muscu.data.v1';
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 
 /* Une séance type est une liste de « postes ». Chaque poste regroupe des
    exercices équivalents (ex. développé couché barre OU haltères) : pendant la
@@ -55,7 +55,7 @@ function defaultData() {
       }),
     })),
   }));
-  return { version: 2, exercises, templates, workouts: [], currentId: null, settings: { theme: 'auto' } };
+  return { version: 2, exercises, templates, workouts: [], bodyweight: [], currentId: null, settings: { theme: 'auto', playlists: [] } };
 }
 
 function isValidData(d) {
@@ -65,6 +65,8 @@ function isValidData(d) {
 
 function normalize(d) {
   d.settings = d.settings || { theme: 'auto' };
+  if (!Array.isArray(d.settings.playlists)) d.settings.playlists = [];
+  if (!Array.isArray(d.bodyweight)) d.bodyweight = [];
   // v1 → v2 : la liste simple d’exercices devient une liste de postes
   for (const t of d.templates) {
     if (!Array.isArray(t.slots)) {
@@ -219,6 +221,9 @@ const I = {
   plus: svg('M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z'),
   play: svg('M8 5v14l11-7z'),
   dumbbell: svg('M3 10h2v4H3zM19 10h2v4h-2zM6 7h2v10H6zM16 7h2v10h-2zM8 11h8v2H8z'),
+  music: svg('M12 3v10.6A4 4 0 1 0 14 17V7h4V3z'),
+  timer: svg('M9 1h6v2H9zm10 6.4 1.4-1.4-1.4-1.4-1.5 1.5A9 9 0 1 0 21 13a9 9 0 0 0-2-5.6zM12 20a7 7 0 1 1 0-14 7 7 0 0 1 0 14zm-1-11h2v5h-2z'),
+  scale: svg('M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v14h14V5zm7 2a5 5 0 0 1 4.6 3h-2.3a3 3 0 0 0-1.3-.9V11h-2V9.1a3 3 0 0 0-1.3.9H7.4A5 5 0 0 1 12 7z'),
 };
 
 /* ---------------- UI utilitaires ---------------- */
@@ -286,6 +291,7 @@ function goBack(fallback = '#/') {
 }
 
 const ROUTES = {
+  poids: renderBodyweight,
   '': renderHome,
   seance: renderWorkout,
   modele: renderTemplate,
@@ -294,7 +300,7 @@ const ROUTES = {
   historique: renderHistory,
   reglages: renderSettings,
 };
-const TAB_OF = { '': 'home', seance: 'home', modele: 'home', bilan: 'bilan', exercice: 'bilan', historique: 'historique', reglages: 'reglages' };
+const TAB_OF = { '': 'home', seance: 'home', modele: 'home', bilan: 'bilan', exercice: 'bilan', poids: 'bilan', historique: 'historique', reglages: 'reglages' };
 
 function render() {
   route = parseHash();
@@ -482,6 +488,9 @@ function exerciseCardHTML(w, i) {
         <button type="button" class="btn btn-sm" data-action="set-add">${I.plus} Série</button>
         <button type="button" class="btn btn-sm btn-ghost" data-action="set-del" ${en.sets.length ? '' : 'disabled'}>Retirer la dernière</button>
       </div>
+      ${w.endedAt ? '' : en.doneAt
+        ? `<button type="button" class="btn btn-block ex-done is-done" data-action="ex-done">${I.check} Terminé à ${dfTime.format(new Date(en.doneAt))} · annuler</button>`
+        : `<button type="button" class="btn btn-block ex-done" data-action="ex-done">${I.timer} Exo terminé · relancer le chrono</button>`}
     </section>`;
 }
 
@@ -503,6 +512,18 @@ function renderWorkout(id) {
       back: '#/',
       sub: `<input type="date" class="date-input" data-field="wdate" value="${toDateInput(w.date)}" aria-label="Date de la séance"> · ${sub}`,
     })}
+    ${inProgress ? `
+    <div class="timerbar" id="timerbar">
+      <div class="timer">
+        <span class="t-label">Séance</span>
+        <span class="t-val num" id="t-session">–</span>
+      </div>
+      <button type="button" class="timer rest" data-action="rest-reset" aria-label="Relancer le chrono depuis le dernier exo">
+        <span class="t-label">Depuis le dernier exo</span>
+        <span class="t-val num" id="t-rest">–</span>
+      </button>
+      ${musicButtonHTML()}
+    </div>` : ''}
     <div id="ex-list">
       ${w.entries.map((_, i) => exerciseCardHTML(w, i)).join('') || '<div class="card muted">Aucun exercice dans cette séance.</div>'}
     </div>
@@ -515,6 +536,55 @@ function renderWorkout(id) {
       <button type="button" class="btn btn-ghost btn-danger btn-block" data-action="delete-workout">Supprimer cette séance</button>
     </div>
   `;
+  updateTimers();
+}
+
+/* ---------------- Chronos de séance ---------------- */
+const pad2 = n => String(n).padStart(2, '0');
+function fmtElapsedMin(ms) {
+  const m = Math.floor(ms / 60000);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${pad2(m % 60)}`;
+}
+function fmtClock(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  if (sec >= 3600) return `${Math.floor(sec / 3600)} h ${pad2(Math.floor(sec / 60) % 60)}`;
+  return `${Math.floor(sec / 60)}:${pad2(sec % 60)}`;
+}
+function updateTimers() {
+  if (route.name !== 'seance') return;
+  const w = getWorkout(route.id);
+  const elS = document.getElementById('t-session');
+  const elR = document.getElementById('t-rest');
+  if (!w || !elS) return;
+  const now = Date.now();
+  const since = now - new Date(w.date).getTime();
+  // Séance dont la date a été changée à la main : le chrono n’a plus de sens
+  elS.textContent = since >= 0 && since < 12 * 3600e3 ? fmtElapsedMin(since) : '–';
+  if (elR) {
+    elR.textContent = w.restStart ? fmtClock(now - new Date(w.restStart).getTime()) : '–';
+    elR.parentElement.classList.toggle('idle', !w.restStart);
+  }
+}
+setInterval(updateTimers, 1000);
+document.addEventListener('visibilitychange', updateTimers);
+
+/* ---------------- Musique (YouTube Music) ---------------- */
+const YTM_HOME = 'https://music.youtube.com/';
+function musicButtonHTML() {
+  const pls = db.settings.playlists;
+  if (pls.length > 1) {
+    return `<button type="button" class="music-btn" data-action="music" aria-label="Choisir une playlist">${I.music}</button>`;
+  }
+  const p = pls[0];
+  return `<a class="music-btn" href="${esc(p ? p.url : YTM_HOME)}" target="_blank" rel="noopener"
+    aria-label="Ouvrir ${esc(p ? p.name : 'YouTube Music')}">${I.music}</a>`;
+}
+function openMusicSheet() {
+  const dlg = document.getElementById('music');
+  document.getElementById('music-list').innerHTML = db.settings.playlists.map(p => `
+    <li><a href="${esc(p.url)}" target="_blank" rel="noopener">${I.music}<span>${esc(p.name)}</span></a></li>`).join('') +
+    `<li><a href="${YTM_HOME}" target="_blank" rel="noopener">${I.play}<span>Ouvrir YouTube Music</span></a></li>`;
+  dlg.showModal();
 }
 
 function rerenderCard(w, i, focusSel) {
@@ -610,6 +680,8 @@ function renderBilan() {
   };
   const slotRows = sl => slotVariants(sl).map((exId, k) => row(exId, k > 0)).join('');
 
+  const bw = sortedBodyweight();
+  const bwLast = bw.at(-1), bwPrev = bw.at(-2);
   const allTplIds = new Set(db.templates.flatMap(tplExIds));
   const others = Object.keys(db.exercises).filter(id => !allTplIds.has(id) && exerciseHistory(id).length);
 
@@ -619,6 +691,16 @@ function renderBilan() {
       <div class="tile"><div class="label">Cette semaine</div><div class="value">${nWeek} <small>séance${nWeek > 1 ? 's' : ''}</small></div></div>
       <div class="tile"><div class="label">Ce mois-ci</div><div class="value">${nMonth} <small>séance${nMonth > 1 ? 's' : ''}</small></div></div>
     </div>
+    <p class="section-title">Corps</p>
+    <ul class="list">
+      <li><a class="list-link" href="#/poids">
+        <span class="list-icon">${I.scale}</span>
+        <span class="grow"><strong>Poids de corps</strong>
+          <p>${bwLast ? `pesé ${relDay(bwLast.date)}` : 'Touche pour noter ton poids'}</p></span>
+        ${bwLast ? `<span class="list-value">${fmt(bwLast.kg)} kg${bwPrev ? `<small>${fmtDelta(bwLast.kg - bwPrev.kg)}</small>` : ''}</span>` : ''}
+        ${I.chev}
+      </a></li>
+    </ul>
     ${db.templates.map(t => {
       const html = t.slots.map(slotRows).join('');
       return html ? `<p class="section-title">${esc(t.name)}</p><ul class="list">${html}</ul>` : '';
@@ -827,7 +909,7 @@ function drawChart(box, pts, fmtVal, label, integer = false) {
     cross.setAttribute('visibility', 'visible');
     hl.setAttribute('cx', p.x); hl.setAttribute('cy', p.y);
     hl.setAttribute('visibility', 'visible');
-    tip.innerHTML = `<b>${esc(fmtVal(p.v))}</b><br>${esc(cap(fmtDate(p.date)))} · ${esc(p.note)}`;
+    tip.innerHTML = `<b>${esc(fmtVal(p.v))}</b><br>${esc(cap(fmtDate(p.date)))}${p.note ? ` · ${esc(p.note)}` : ''}`;
     tip.hidden = false;
     const tw = tip.offsetWidth;
     tip.style.left = `${Math.max(tw / 2 + 2, Math.min(W - tw / 2 - 2, p.x))}px`;
@@ -855,6 +937,69 @@ function drawChart(box, pts, fmtVal, label, integer = false) {
     else if (e.key === 'ArrowLeft') { show(idx < 0 ? P.length - 1 : idx - 1); e.preventDefault(); }
     else if (e.key === 'Escape') hide();
   });
+}
+
+/* =====================================================================
+   Poids de corps
+   ===================================================================== */
+const sortedBodyweight = () => [...db.bodyweight].sort(byDate);
+const fmtDelta = d => (Math.abs(d) < 0.05 ? '=' : `${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} kg`);
+
+function renderBodyweight() {
+  const list = sortedBodyweight();
+  const last = list.at(-1), first = list[0];
+  const today = toDateInput(new Date().toISOString());
+  // Évolution sur ~30 jours : pesée la plus récente datant d’au moins 30 jours
+  const ref30 = last ? [...list].reverse().find(e => new Date(last.date) - new Date(e.date) >= 30 * 864e5) : null;
+
+  view.innerHTML = `
+    ${topbar('Poids de corps', { back: '#/bilan' })}
+    <div class="card stack">
+      <div class="bw-row">
+        <label class="field grow"><span>Date</span>
+          <input type="date" id="bw-date" value="${today}" max="${today}"></label>
+        <label class="field bw-kg"><span>Poids (kg)</span>
+          <input type="text" id="bw-kg" inputmode="decimal" autocomplete="off" enterkeyhint="done"
+            placeholder="${last ? fmtInput(last.kg) : '75'}" data-enter="bw-add"></label>
+      </div>
+      <button type="button" class="btn btn-primary btn-block" data-action="bw-add">Enregistrer</button>
+    </div>
+    ${list.length ? `
+    <div class="tiles" style="margin-top:12px">
+      <div class="tile">
+        <div class="label">Actuel</div>
+        <div class="value">${fmt(last.kg)} <small>kg</small></div>
+        <div class="hint">${cap(relDay(last.date))}</div>
+      </div>
+      <div class="tile">
+        <div class="label">${ref30 ? 'Sur 30 jours' : 'Évolution'}</div>
+        <div class="value">${list.length > 1 ? fmtDelta(last.kg - (ref30 || first).kg) : '–'}</div>
+        <div class="hint">${list.length > 1 ? `depuis le ${dfDay.format(new Date((ref30 || first).date))}` : 'une seule pesée'}</div>
+      </div>
+    </div>
+    <p class="section-title">Évolution</p>
+    <div class="card chart-card"><div class="chart" id="chart"></div></div>
+    <p class="section-title">Pesées (${list.length})</p>
+    <ul class="list">
+      ${[...list].reverse().map((e, k, arr) => {
+        const prev = arr[k + 1];
+        return `
+        <li class="edit-row">
+          <span class="name">${cap(fmtDate(e.date))}</span>
+          <span class="list-value">${fmt(e.kg)} kg${prev ? `<small>${fmtDelta(e.kg - prev.kg)}</small>` : ''}</span>
+          <button type="button" class="icon-btn danger" data-action="bw-remove" data-id="${e.id}" aria-label="Supprimer la pesée du ${esc(fmtDate(e.date))}">${I.trash}</button>
+        </li>`;
+      }).join('')}
+    </ul>` : emptyState('Aucune pesée pour l’instant', 'Pèse-toi idéalement le matin, à jeun, pour suivre une tendance fiable.')}
+  `;
+  drawBodyweightChart();
+}
+
+function drawBodyweightChart() {
+  const box = document.getElementById('chart');
+  if (!box) return;
+  const pts = sortedBodyweight().map(e => ({ t: new Date(e.date).getTime(), v: e.kg, note: '', date: e.date }));
+  drawChart(box, pts, v => `${fmt(v)} kg`, 'Poids de corps');
 }
 
 /* =====================================================================
@@ -888,12 +1033,31 @@ function renderSettings() {
   const t = db.settings.theme || 'auto';
   const nW = db.workouts.length;
   const nEx = Object.keys(db.exercises).length;
+  const pls = db.settings.playlists;
   view.innerHTML = `
     ${topbar('Réglages')}
     <p class="section-title">Apparence</p>
     <div class="segmented" role="group" aria-label="Thème">
       ${[['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']].map(([k, l]) =>
         `<button type="button" data-action="theme" data-key="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}
+    </div>
+
+    <p class="section-title">Musique · YouTube Music</p>
+    <div class="card stack">
+      <p class="small muted">Enregistre tes playlists : le bouton ${'<span class="inline-icon">' + I.music + '</span>'} en haut de la séance
+        les ouvre directement dans l’appli YouTube Music.</p>
+      ${pls.length ? `<ul class="list">${pls.map(p => `
+        <li class="edit-row">
+          <span class="name">${esc(p.name)}</span>
+          <a class="icon-btn" href="${esc(p.url)}" target="_blank" rel="noopener" aria-label="Ouvrir ${esc(p.name)}">${I.play}</a>
+          <button type="button" class="icon-btn danger" data-action="playlist-remove" data-id="${p.id}" aria-label="Supprimer ${esc(p.name)}">${I.trash}</button>
+        </li>`).join('')}</ul>` : ''}
+      <label class="field"><span>Nom de la playlist</span>
+        <input type="text" id="pl-name" maxlength="40" autocomplete="off" placeholder="Ex. Muscu énergie"></label>
+      <label class="field"><span>Lien de la playlist</span>
+        <input type="url" id="pl-url" inputmode="url" autocomplete="off" placeholder="https://music.youtube.com/playlist?list=…" data-enter="playlist-add"></label>
+      <button type="button" class="btn btn-block" data-action="playlist-add">${I.plus} Ajouter la playlist</button>
+      <p class="small muted">Pour copier le lien : dans YouTube Music, ouvre la playlist → <strong>Partager</strong> → <strong>Copier le lien</strong>.</p>
     </div>
 
     <p class="section-title">Sauvegarde</p>
@@ -1023,6 +1187,10 @@ pickerList.addEventListener('click', e => {
   if (b) pick(b.dataset.pick);
 });
 picker.addEventListener('click', e => { if (e.target === picker) picker.close(); });
+const musicDlg = document.getElementById('music');
+musicDlg.addEventListener('click', e => {
+  if (e.target === musicDlg || e.target.closest('a')) musicDlg.close();
+});
 
 /* =====================================================================
    Actions (délégation d’événements)
@@ -1140,6 +1308,26 @@ const actions = {
     if (slot) slot.lastId = exId;
     save(); rerenderCard(w, i);
   },
+  'ex-done': el => {
+    const { w, en, i } = setCtx(el);
+    if (en.doneAt) { en.doneAt = null; save(); rerenderCard(w, i); return; }
+    const now = new Date().toISOString();
+    en.doneAt = now;
+    w.restStart = now; // relance le chrono « depuis le dernier exo »
+    save(); buzz();
+    rerenderCard(w, i);
+    updateTimers();
+    toast('Chrono relancé ⏱');
+    const next = w.entries.findIndex((x, k) => k > i && !x.doneAt);
+    if (next >= 0) view.querySelector(`[data-ex="${next}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  },
+  'rest-reset': () => {
+    const w = getWorkout(route.id);
+    w.restStart = new Date().toISOString();
+    save(); buzz(); updateTimers();
+    toast('Chrono relancé ⏱');
+  },
+  music: () => openMusicSheet(),
   'set-add': el => {
     const { w, en, i } = setCtx(el);
     en.sets.push({ w: null, r: null, done: false });
@@ -1200,6 +1388,46 @@ const actions = {
     chartMetric[el.dataset.id] = el.dataset.key;
     el.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === el));
     drawExerciseChart(el.dataset.id);
+  },
+
+  /* Poids de corps */
+  'bw-add': () => {
+    const kgEl = view.querySelector('#bw-kg');
+    const kg = parseNum(kgEl.value);
+    if (!(kg >= 20 && kg <= 400)) { toast('Indique un poids valide (en kg)'); kgEl.focus(); return; }
+    const dStr = view.querySelector('#bw-date').value || toDateInput(new Date().toISOString());
+    const [y, m, d] = dStr.split('-').map(Number);
+    const existing = db.bodyweight.find(e => toDateInput(e.date) === dStr);
+    if (existing) existing.kg = kg;
+    else db.bodyweight.push({ id: uid(), date: new Date(y, m - 1, d, 12).toISOString(), kg });
+    save(); render();
+    toast(existing ? 'Pesée de ce jour mise à jour' : 'Poids enregistré ✓');
+  },
+  'bw-remove': el => {
+    const e = db.bodyweight.find(x => x.id === el.dataset.id);
+    if (!e || !confirm(`Supprimer la pesée du ${fmtDate(e.date)} (${fmt(e.kg)} kg) ?`)) return;
+    db.bodyweight = db.bodyweight.filter(x => x !== e);
+    save(); render();
+  },
+
+  /* Musique */
+  'playlist-add': () => {
+    const nameEl = view.querySelector('#pl-name'), urlEl = view.querySelector('#pl-url');
+    let url;
+    try {
+      url = new URL(urlEl.value.trim());
+      if (!/^https?:$/.test(url.protocol)) throw new Error('protocole');
+    } catch (e) { toast('Colle le lien de la playlist (https://…)'); urlEl.focus(); return; }
+    const pls = db.settings.playlists;
+    pls.push({ id: uid(), name: nameEl.value.trim() || `Playlist ${pls.length + 1}`, url: url.href });
+    save(); render();
+    toast('Playlist ajoutée 🎵');
+  },
+  'playlist-remove': el => {
+    const p = db.settings.playlists.find(x => x.id === el.dataset.id);
+    if (!p || !confirm(`Supprimer la playlist « ${p.name} » ?`)) return;
+    db.settings.playlists = db.settings.playlists.filter(x => x !== p);
+    save(); render();
   },
 
   /* Réglages */
@@ -1278,6 +1506,11 @@ view.addEventListener('change', e => {
 
 // Valider le champ reps avec « Entrée » → passe à la série suivante
 view.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset.enter && actions[e.target.dataset.enter]) {
+    e.preventDefault();
+    actions[e.target.dataset.enter](e.target, e);
+    return;
+  }
   if (e.key !== 'Enter' || !e.target.dataset.field) return;
   const inputs = [...view.querySelectorAll('input[data-field="w"], input[data-field="r"]')];
   const k = inputs.indexOf(e.target);
@@ -1293,7 +1526,10 @@ window.addEventListener('resize', () => {
   resizeTimer = setTimeout(() => {
     // ne redessine que si la largeur change (la barre d’adresse mobile déclenche aussi « resize »)
     const box = document.getElementById('chart');
-    if (route.name === 'exercice' && box && +box.dataset.w !== Math.max(260, box.clientWidth)) drawExerciseChart(route.id);
+    if (box && +box.dataset.w !== Math.max(260, box.clientWidth)) {
+      if (route.name === 'exercice') drawExerciseChart(route.id);
+      else if (route.name === 'poids') drawBodyweightChart();
+    }
   }, 150);
 });
 

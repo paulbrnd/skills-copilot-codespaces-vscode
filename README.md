@@ -20,6 +20,16 @@ toutes les données restent **sur ton téléphone** (stockage local du navigateu
   - Pendant la séance : des boutons sous le nom de l’exercice permettent de choisir celui que tu fais.
   - La séance suivante propose automatiquement le dernier équivalent utilisé.
   - Chaque équivalent garde son propre historique, ses records et sa « dernière fois ».
+- **Chronos de séance** (barre en haut de la séance en cours) :
+  - **Séance** : minutes écoulées depuis le début.
+  - **Depuis le dernier exo** : temps écoulé depuis la fin du dernier exercice. Appuie sur
+    `Exo terminé` en bas de chaque exercice pour relancer le chrono (ou touche le chrono lui-même).
+  - Les chronos continuent même si tu fermes l’appli ou verrouilles le téléphone.
+- **Musique (YouTube Music)** : enregistre tes playlists dans *Réglages* ; le bouton 🎵 de la
+  séance les ouvre directement dans l’appli YouTube Music. YouTube Music n’offre pas d’API publique :
+  l’appli ne peut donc ni se connecter à ton compte ni piloter la lecture, seulement ouvrir tes playlists.
+- **Poids de corps** (Bilan → Poids de corps) : une pesée par jour, courbe d’évolution,
+  variation sur 30 jours et historique.
 - **Bilan par exercice** : record, 1RM estimé, nombre de séances, courbe de progression
   (charge max, 1RM estimé ou volume) et **historique complet** série par série.
 - **Historique** de toutes les séances (modifiables : date, séries, suppression).

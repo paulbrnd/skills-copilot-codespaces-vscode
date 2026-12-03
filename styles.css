@@ -402,3 +402,56 @@ body.in-workout .toast { bottom: calc(var(--safe-b) + 24px); }
 
 .eq-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -6px 0 16px; }
 .eq-links .chip { text-decoration: none; }
+
+/* ---------- Chronos de séance ---------- */
+.timerbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: stretch; gap: 8px;
+  margin: -4px -16px 14px; padding: calc(8px + var(--safe-t)) 16px 10px;
+  background: color-mix(in srgb, var(--plane) 92%, transparent);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+.timer {
+  display: flex; flex-direction: column; justify-content: center; gap: 1px;
+  padding: 8px 12px; min-height: 56px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  text-align: left;
+}
+.timer:first-child { flex: 0 0 auto; min-width: 92px; }
+.timer.rest { flex: 1; min-width: 0; }
+.timer.rest:active { background: var(--surface-2); }
+.t-label { font-size: 11px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-val { font-size: 24px; font-weight: 700; line-height: 1.1; }
+.timer.rest .t-val::after { content: " ↻"; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.music-btn {
+  flex: none; width: 56px; display: grid; place-items: center;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--ink);
+}
+.music-btn svg { width: 26px; height: 26px; }
+.music-btn:active { background: var(--surface-2); }
+.ex-card { scroll-margin-top: 100px; }
+
+.ex-done { margin-top: 10px; min-height: 46px; }
+.ex-done.is-done { background: var(--done-bg); color: var(--good); border-color: transparent; }
+
+/* ---------- Musique ---------- */
+.pick-list a {
+  width: 100%; min-height: 52px; padding: 0 14px; display: flex; align-items: center; gap: 12px;
+  text-decoration: none; color: inherit; font-size: 16px;
+}
+.pick-list a svg { width: 20px; height: 20px; color: var(--ink-2); flex: none; }
+.pick-list a:active { background: var(--surface-2); }
+.inline-icon svg { width: 14px; height: 14px; vertical-align: -2px; }
+
+/* ---------- Poids de corps ---------- */
+.bw-row { display: flex; gap: 10px; }
+.bw-row .bw-kg { width: 120px; flex: none; }
+.bw-row .bw-kg input { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bw-row input[type="date"] { width: 100%; min-width: 0; }
+.list-icon { width: 24px; height: 24px; color: var(--ink-2); flex: none; display: grid; place-items: center; }
+.list-icon svg { width: 22px; height: 22px; }
+.edit-row .list-value { margin-right: 2px; }
+.field { min-width: 0; }
+.field input, .field select { width: 100%; min-width: 0; }

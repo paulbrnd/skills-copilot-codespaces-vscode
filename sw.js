@@ -1,6 +1,6 @@
 // Service worker : met l'app en cache pour qu'elle marche hors-ligne.
 // Incrémente CACHE à chaque modification des fichiers pour forcer la mise à jour.
-const CACHE = 'muscu-v1.1.0';
+const CACHE = 'muscu-v1.2.0';
 const ASSETS = [
   './',
   './index.html',
