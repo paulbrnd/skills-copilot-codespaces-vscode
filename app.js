@@ -6,7 +6,7 @@
    ===================================================================== */
 
 const STORE_KEY = 'muscu.data.v1';
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 
 /* Une séance type est une liste de « postes ». Chaque poste regroupe des
    exercices équivalents (ex. développé couché barre OU haltères) : pendant la

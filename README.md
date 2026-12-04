@@ -33,7 +33,8 @@ toutes les données restent **sur ton téléphone** (stockage local du navigateu
     les accents et une petite faute de frappe sont tolérés.
   - **4 parcours indépendants**, chacun avec ses propres niveaux : FR → EN et EN → FR,
     en choix multiple et en écrit.
-  - **30 niveaux** d’une cinquantaine de mots (1 515 au total, de « Les bases » à « Faux amis & pièges »).
+  - **120 niveaux** d’une cinquantaine de mots (**6 259 au total**), du niveau débutant (« Les bases »)
+    au niveau avancé (expressions idiomatiques, anglais familier, mots soutenus, faux amis).
     Un mot est **validé** s’il est trouvé du premier coup ; sinon il faut **3 bonnes réponses d’affilée**
     (une erreur fait perdre la validation). Le niveau suivant se débloque à 80 % de mots validés,
     et les mots des niveaux précédents continuent de revenir.
@@ -83,7 +84,7 @@ python3 -m http.server 8000
 | `styles.css` | Apparence (thème clair / sombre) |
 | `app.js` | Toute la logique (séances, saisie, bilan, sauvegarde) |
 | `vocab.js` | Entraînement d’anglais (tirage, niveaux, statistiques) |
-| `words.js` | Les 30 niveaux de vocabulaire |
+| `words.js` | Les 120 niveaux de vocabulaire (6 259 mots) |
 | `sw.js` | Service worker : cache pour le mode hors-ligne |
 | `manifest.webmanifest`, `icons/` | Installation sur l’écran d’accueil |
 
